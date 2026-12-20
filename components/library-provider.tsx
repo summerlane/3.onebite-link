@@ -189,18 +189,23 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
 
     const remote = rows.find((row) => "custom-db-" + row.id === targetId);
     if (remote) {
-      if (!next || remote.name !== name) return "폴더를 다시 확인해 주세요.";
+      if (remote.name !== name) return "폴더를 다시 확인해 주세요.";
       try {
-        const { data, error } = await createClient()
-          .from("folders")
-          .update({ name: next })
+        const table = createClient().from("folders");
+        const mutation = next ? table.update({ name: next }) : table.delete();
+        const { data, error } = await mutation
           .eq("id", remote.id)
           .eq("name", name)
           .select("id, name")
           .single();
         if (error) throw error;
-        setRows((current) => current.map((row) => row.id === remote.id ? data : row));
+        setRows((current) => next
+          ? current.map((row) => row.id === remote.id ? data : row)
+          : current.filter((row) => row.id !== remote.id)
+        );
+        if (!next && id === targetId) router.replace("/");
       } catch {
+        if (!next) return "폴더를 삭제하지 못했습니다. 새로고침 후 다시 시도해 주세요.";
         return "폴더 이름을 수정하지 못했습니다. 새로고침 후 다시 시도해 주세요.";
       }
     }
@@ -233,7 +238,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
     } catch {
-      if (remote) return "폴더 이름은 수정했지만 브라우저에 저장된 링크를 갱신하지 못했습니다.";
+      if (remote) return "폴더 변경은 완료했지만 브라우저에 저장된 링크를 갱신하지 못했습니다.";
       return "폴더 변경 사항을 저장하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
     }
     if (!next && id === targetId) router.replace("/");

@@ -80,22 +80,20 @@ export function Sidebar({
             <path d="M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16Z" />
           </svg>
         </button>
-        {!ids[name].startsWith("custom-db-") && (
-          <button
-            type="button"
-            aria-label={name + " 폴더 삭제"}
-            aria-haspopup="dialog"
-            onClick={() => {
-              setTarget({ name, id: ids[name] });
-              setError("");
-              dialog.current?.showModal();
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden>
-              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-            </svg>
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={name + " 폴더 삭제"}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setTarget({ name, id: ids[name] });
+            setError("");
+            dialog.current?.showModal();
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+          </svg>
+        </button>
       </div>
     );
   }
@@ -131,22 +129,25 @@ export function Sidebar({
           </div>
         </form>
       </dialog>
-      <dialog ref={dialog} aria-labelledby="delete-title" aria-describedby="delete-info">
+      <dialog ref={dialog} aria-labelledby="delete-title" aria-describedby="delete-info"
+        onCancel={(event) => { if (saving) event.preventDefault(); }}>
         <div className="link-form">
           <h2 id="delete-title">‘{target?.name}’ 폴더를 삭제할까요?</h2>
           <div id="delete-info">폴더 안의 링크는 전체 링크에 남습니다.</div>
           {error && <p role="alert">{error}</p>}
           <div className="folder-actions">
-            <button className="primary secondary" onClick={() => dialog.current?.close()}>
+            <button disabled={saving} className="primary secondary" onClick={() => dialog.current?.close()}>
               취소
             </button>
-            <button className="primary danger" onClick={async () => {
-              if (!target) return;
+            <button disabled={saving} className="primary danger" onClick={async () => {
+              if (!target || saving) return;
+              setSaving(true);
               const message = await updateFolder(target.name, target.id);
+              setSaving(false);
               if (message) setError(message);
               else dialog.current?.close();
             }}>
-              삭제
+              {saving ? "삭제 중…" : "삭제"}
             </button>
           </div>
         </div>
