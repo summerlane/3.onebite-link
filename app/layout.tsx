@@ -1,4 +1,3 @@
-import { LibraryProvider } from "@/components/library-provider";
 import "./globals.css";
 
 export const metadata = {
@@ -10,7 +9,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko">
       <body>
-        <LibraryProvider>{children}</LibraryProvider>
+        {children}
       </body>
     </html>
   );

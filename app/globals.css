@@ -543,3 +543,18 @@ nav dialog h2 {
   max-height: 30vh;
   overflow: auto;
 }
+
+.auth-card {
+  width: min(100%, 420px);
+  margin-block: 0;
+  padding: clamp(20px, 5vw, 36px);
+}
+.auth-card h1 svg {
+  width: 40px;
+}
+.auth-link {
+  color: #007c76;
+}
+.auth-link:hover {
+  text-decoration: underline;
+}
