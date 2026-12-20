@@ -37,6 +37,18 @@ function readSaved(data: string | null): Bookmark[] {
   }
 }
 
+const hiddenKey = "onebite-hidden-examples";
+const hiddenSnapshot = () => snapshot(hiddenKey);
+
+function hiddenExamples(data: string | null): string[] {
+  try {
+    const urls = JSON.parse(data ?? "[]");
+    return Array.isArray(urls) ? urls : [];
+  } catch {
+    return [];
+  }
+}
+
 const folderKey = "onebite-folders";
 const folderSnapshot = () => snapshot(folderKey);
 
@@ -71,6 +83,7 @@ type Library = {
   links: Bookmark[];
   folder: string;
   add: (link: Bookmark) => void;
+  remove: (link: Bookmark) => string | undefined;
   oldest: boolean;
   setOldest: (value: boolean) => void;
 };
@@ -90,9 +103,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const data = useSyncExternalStore(subscribe, snapshot, () => null);
 
   const namesById = new Map(folders.map((name) => [ids[name], name]));
+  const hidden = hiddenExamples(useSyncExternalStore(subscribe, hiddenSnapshot, () => null));
+  const bookmarks = readSaved(data);
   const links = [
-    ...readSaved(data),
-    ...examples.map((link) => ({
+    ...bookmarks,
+    ...examples.filter((link) => !hidden.includes(link.url)).map((link) => ({
       ...link,
       folder: namesById.get(folderIds[link.folder]) ?? "All",
     })),
@@ -146,6 +161,27 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     if (!next && id === targetId) router.replace("/");
   }
 
+  function remove(link: Bookmark) {
+    if (!links.includes(link)) return "목록이 변경되었습니다. 다시 선택해 주세요.";
+    try {
+      const index = bookmarks.indexOf(link);
+      if (index === -1) {
+        const urls = hiddenExamples(localStorage.getItem(hiddenKey));
+        localStorage.setItem(hiddenKey, JSON.stringify([...urls, link.url]));
+      } else {
+        // The index identifies one occurrence, even for identical saved links.
+        if (localStorage.getItem(storageKey) !== data) {
+          return "목록이 변경되었습니다. 다시 선택해 주세요.";
+        }
+        const remaining = bookmarks.filter((_, i) => i !== index);
+        localStorage.setItem(storageKey, JSON.stringify(remaining));
+      }
+      window.dispatchEvent(new Event("storage"));
+    } catch {
+      return "링크를 삭제하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
+    }
+  }
+
   function add(link: Bookmark) {
     localStorage.setItem(
       storageKey,
@@ -156,7 +192,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     router.push(folderPath(link.folder, ids));
   }
   return (
-    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, oldest, setOldest }}>
+    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, remove, oldest, setOldest }}>
       <Header addFolder={addFolder} />
       <div className="workspace">
         <Sidebar updateFolder={updateFolder} folders={folders} ids={ids} links={links} current={folder} />

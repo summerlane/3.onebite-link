@@ -1,8 +1,13 @@
 "use client";
+import { useRef, useState } from "react";
+import type { Bookmark } from "@/lib/bookmarks";
 import { useLibrary } from "@/components/library-provider";
 import { LinkCard } from "@/components/link-card";
 export function LinkGrid({ folder: initial = "All", custom }: { folder?: string; custom?: boolean }) {
-  const { foldersReady, folder: current, links, oldest, setOldest } = useLibrary();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [target, setTarget] = useState<Bookmark | null>(null);
+  const [error, setError] = useState("");
+  const { remove, foldersReady, folder: current, links, oldest, setOldest } = useLibrary();
   if (custom && !foldersReady) return <p>폴더를 불러오는 중입니다.</p>;
   if ((custom || initial !== "All") && current === "All") {
     return <p>이 브라우저에서 폴더를 찾을 수 없습니다.</p>;
@@ -28,9 +33,45 @@ export function LinkGrid({ folder: initial = "All", custom }: { folder?: string;
       </section>
       <div className="cards">
         {visible.map((link, i) => (
-          <LinkCard key={link.url + i} link={link} />
+          <div className="link-card" key={link.url + i}>
+            <LinkCard link={link} />
+            <button
+              className="delete-link"
+              aria-label={link.title + " 링크 삭제"}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setTarget(link);
+                setError("");
+                dialog.current?.showModal();
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+              </svg>
+            </button>
+          </div>
         ))}
       </div>
+      <dialog ref={dialog} aria-labelledby="delete-link-title" aria-describedby="delete-link-info">
+        <div className="link-form">
+          <h2 id="delete-link-title">링크를 삭제할까요?</h2>
+          <div id="delete-link-info">{target?.title}</div>
+          {error && <p role="alert">{error}</p>}
+          <div className="folder-actions">
+            <button className="primary secondary" onClick={() => dialog.current?.close()}>
+              취소
+            </button>
+            <button className="primary danger" onClick={() => {
+              if (!target) return;
+              const message = remove(target);
+              if (message) setError(message);
+              else dialog.current?.close();
+            }}>
+              삭제
+            </button>
+          </div>
+        </div>
+      </dialog>
     </>
   );
 }
