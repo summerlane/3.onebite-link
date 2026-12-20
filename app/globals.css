@@ -565,7 +565,7 @@ nav dialog h2 {
   cursor: not-allowed;
   transform: none;
 }
-.signup-toast {
+.auth-toast {
   position: fixed;
   z-index: 10;
   top: 20px;

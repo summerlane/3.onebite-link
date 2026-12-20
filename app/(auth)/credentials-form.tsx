@@ -4,8 +4,12 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 
-function signupError(code?: string) {
+function authError(signup: boolean, code?: string) {
   switch (code) {
+    case "invalid_credentials":
+      return "이메일 또는 비밀번호가 올바르지 않습니다.";
+    case "email_not_confirmed":
+      return "이메일 인증을 완료한 후 로그인해 주세요.";
     case "email_exists":
     case "user_already_exists":
       return "이미 가입된 이메일입니다.";
@@ -17,14 +21,23 @@ function signupError(code?: string) {
     case "over_request_rate_limit":
       return "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
     case "signup_disabled":
+      return "현재 회원가입을 이용할 수 없습니다.";
     case "email_provider_disabled":
+      if (!signup) return "현재 이메일 로그인을 이용할 수 없습니다.";
       return "현재 이메일 회원가입을 이용할 수 없습니다.";
     default:
+      if (!signup) return "로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.";
       return "회원가입에 실패했습니다. 입력 내용을 확인하고 다시 시도해 주세요.";
   }
 }
 
-export function SignupForm({ children }: { children: ReactNode }) {
+export function CredentialsForm({ mode, children }: {
+  mode: "login" | "signup";
+  children: ReactNode;
+}) {
+  const signup = mode === "signup";
+  const requiredFields = signup ? ["email", "password", "confirmation"] : ["email", "password"];
+  const title = signup ? "회원가입" : "로그인";
   const router = useRouter();
   const [complete, setComplete] = useState(false);
   const [pending, setPending] = useState(false);
@@ -44,24 +57,27 @@ export function SignupForm({ children }: { children: ReactNode }) {
     const fields = new FormData(form);
     const email = String(fields.get("email")).trim();
     const password = String(fields.get("password"));
-    if (password !== fields.get("confirmation")) {
+    if (signup && password !== fields.get("confirmation")) {
       setToast({ message: "비밀번호가 일치하지 않습니다." });
       return;
     }
     if (!form.checkValidity()) {
-      setToast({ message: signupError("email_address_invalid") });
+      setToast({ message: authError(signup, "email_address_invalid") });
       return;
     }
 
     setToast(null);
     setPending(true);
     try {
-      const { data, error } = await createClient().auth.signUp({ email, password });
+      const { auth } = createClient();
+      const { data, error } = signup
+        ? await auth.signUp({ email, password })
+        : await auth.signInWithPassword({ email, password });
       if (!error && data.user) {
         router.replace("/");
         return;
       }
-      setToast({ message: signupError(error?.code) });
+      setToast({ message: authError(signup, error?.code) });
     } catch {
       setToast({ message: "서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요." });
     }
@@ -74,7 +90,7 @@ export function SignupForm({ children }: { children: ReactNode }) {
       noValidate
       onChange={(event) => {
         const fields = new FormData(event.currentTarget);
-        setComplete(["email", "password", "confirmation"].every(
+        setComplete(requiredFields.every(
           (name) => String(fields.get(name) ?? "").trim().length > 0,
         ));
       }}
@@ -82,9 +98,9 @@ export function SignupForm({ children }: { children: ReactNode }) {
     >
       {children}
       <button className="primary mt-2 w-full justify-center" type="submit" disabled={!complete || pending}>
-        {pending ? "가입 중…" : "회원가입"}
+        {pending ? `${title} 중…` : title}
       </button>
-      {toast && <div role="alert" className="signup-toast">{toast.message}</div>}
+      {toast && <div role="alert" className="auth-toast">{toast.message}</div>}
     </form>
   );
 }
