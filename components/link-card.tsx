@@ -118,6 +118,7 @@ export function LinkCard({ link }: { link: Bookmark }) {
       )}
       <div className="details">
         <h2>{link.title}</h2>
+        {link.description?.trim() && <p>{link.description}</p>}
         <span>{host}</span>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M6 18L18 6M6 6H18V18" />

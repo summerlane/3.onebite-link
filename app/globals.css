@@ -251,6 +251,17 @@ section button:hover {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+.details p {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 .details span {
   display: block;
   white-space: nowrap;
