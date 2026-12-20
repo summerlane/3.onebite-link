@@ -4,14 +4,16 @@ import { folderPath, type Bookmark } from "@/lib/bookmarks";
 
 export function Sidebar({
   folders, ids, links,
-  current, deleteFolder,
+  current, updateFolder,
 }: {
   folders: string[];
   ids: Record<string, string>;
   links: Bookmark[];
   current: string;
-  deleteFolder: (name: string, id: string) => string | undefined;
+  updateFolder: (name: string, id: string, newName?: string) => string | undefined;
 }) {
+  const editDialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState<{ name: string; id: string }>();
   const [error, setError] = useState("");
@@ -62,6 +64,23 @@ export function Sidebar({
         {link}
         <button
           type="button"
+          className="edit-folder"
+          aria-label={name + " 폴더 이름 수정"}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setTarget({ name, id: ids[name] });
+            setError("");
+            if (input.current) input.current.value = name;
+            editDialog.current?.showModal();
+            input.current?.select();
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16Z" />
+          </svg>
+        </button>
+        <button
+          type="button"
           aria-label={name + " 폴더 삭제"}
           aria-haspopup="dialog"
           onClick={() => {
@@ -82,6 +101,31 @@ export function Sidebar({
       {item("All", -1)}
       <h2>폴더</h2>
       {folders.map(item)}
+      <dialog ref={editDialog} aria-labelledby="edit-title">
+        <form
+          className="link-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!target || !input.current) return;
+            const message = updateFolder(target.name, target.id, input.current.value);
+            if (message) setError(message);
+            else editDialog.current?.close();
+          }}
+        >
+          <h2 id="edit-title">폴더 이름 수정</h2>
+          <label>
+            폴더 이름
+            <input ref={input} required onChange={() => setError("")} />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <div className="folder-actions">
+            <button type="button" className="primary secondary" onClick={() => editDialog.current?.close()}>
+              취소
+            </button>
+            <button className="primary" type="submit">저장</button>
+          </div>
+        </form>
+      </dialog>
       <dialog ref={dialog} aria-labelledby="delete-title" aria-describedby="delete-info">
         <div className="link-form">
           <h2 id="delete-title">‘{target?.name}’ 폴더를 삭제할까요?</h2>
@@ -93,7 +137,7 @@ export function Sidebar({
             </button>
             <button className="primary danger" onClick={() => {
               if (!target) return;
-              const message = deleteFolder(target.name, target.id);
+              const message = updateFolder(target.name, target.id);
               if (message) setError(message);
               else dialog.current?.close();
             }}>

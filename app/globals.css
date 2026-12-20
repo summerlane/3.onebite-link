@@ -428,6 +428,17 @@ nav a svg, section button {
   opacity: 0;
   pointer-events: none;
 }
+.folder-row span {
+  min-width: 54px;
+  text-align: right;
+}
+.folder-row > .edit-folder {
+  right: 40px;
+  color: #007670;
+}
+.folder-row > .edit-folder:hover {
+  background: #cef4f1;
+}
 .folder-row:is(:hover, :focus-within) button {
   opacity: 1;
   pointer-events: auto;
@@ -461,7 +472,10 @@ nav dialog h2 {
     pointer-events: auto;
   }
   .folder-row a {
-    padding-right: 44px;
+    padding-right: 80px;
+  }
+  .folder-row span {
+    min-width: auto;
   }
   .folder-row:is(:hover, :focus-within) span {
     visibility: visible;

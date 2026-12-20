@@ -45,7 +45,8 @@ function readFolders(data: string | null): Record<string, string> {
     const saved = { ...folderIds, ...JSON.parse(data ?? "{}") };
     return Object.fromEntries(
       Object.entries(saved).filter(
-        ([name, id]) => typeof id === "string" && (id === folderIds[name] || id.startsWith("custom-")),
+        ([, id]) => typeof id === "string" &&
+          (Object.values(folderIds).includes(id) || id.startsWith("custom-")),
       ),
     ) as Record<string, string>;
   } catch {
@@ -84,13 +85,18 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const { id } = useParams();
   const saved = useSyncExternalStore<string | null | undefined>(subscribe, folderSnapshot, () => undefined);
   const ids = readFolders(saved ?? null);
-  const folders = Object.keys(ids);
+  const folders = Object.keys(ids).sort((a, b) => (Number(ids[a]) || Infinity) - (Number(ids[b]) || Infinity));
   const folder = folders.find((name) => ids[name] === id) ?? "All";
   const data = useSyncExternalStore(subscribe, snapshot, () => null);
 
-  const links = [...readSaved(data), ...examples.map((link) =>
-    ids[link.folder] === folderIds[link.folder] ? link : { ...link, folder: "All" },
-  )];
+  const namesById = new Map(folders.map((name) => [ids[name], name]));
+  const links = [
+    ...readSaved(data),
+    ...examples.map((link) => ({
+      ...link,
+      folder: namesById.get(folderIds[link.folder]) ?? "All",
+    })),
+  ];
   const [oldest, setOldest] = useState(false);
   function addFolder(name: string) {
     const latest = readFolders(folderSnapshot());
@@ -104,29 +110,40 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function deleteFolder(name: string, targetId: string) {
+  function updateFolder(name: string, targetId: string, newName?: string) {
+    const next = newName?.trim();
+    if (next === "") return "폴더 이름을 입력해 주세요.";
     try {
       const latest = readFolders(localStorage.getItem(folderKey));
       if (latest[name] !== targetId) return "폴더가 변경되었습니다. 다시 확인해 주세요.";
+      if (next === name) return;
+      if (next && (next === "All" || next === "전체 링크" || Object.hasOwn(latest, next))) {
+        return "이미 사용 중인 폴더 이름입니다.";
+      }
       const original = localStorage.getItem(storageKey);
       const bookmarks = readSaved(original);
       if (bookmarks.some((link) => link.folder === name)) {
         const updated = bookmarks.map((link) =>
-          link.folder === name ? { ...link, folder: "All" } : link,
+          link.folder === name ? { ...link, folder: next ?? "All" } : link,
         );
         localStorage.setItem(storageKey, JSON.stringify(updated));
       }
-      delete latest[name];
+      const updatedIds = Object.fromEntries(
+        Object.entries(latest).flatMap(([key, value]) => {
+          if (key !== name) return [[key, value]];
+          return next ? [[next, value]] : [];
+        }),
+      );
       try {
-        saveFolders(latest);
+        saveFolders(updatedIds);
       } catch (error) {
         if (original !== null) localStorage.setItem(storageKey, original);
         throw error;
       }
     } catch {
-      return "폴더를 삭제하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
+      return "폴더 변경 사항을 저장하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
     }
-    if (id === targetId) router.replace("/");
+    if (!next && id === targetId) router.replace("/");
   }
 
   function add(link: Bookmark) {
@@ -142,7 +159,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, oldest, setOldest }}>
       <Header addFolder={addFolder} />
       <div className="workspace">
-        <Sidebar deleteFolder={deleteFolder} folders={folders} ids={ids} links={links} current={folder} />
+        <Sidebar updateFolder={updateFolder} folders={folders} ids={ids} links={links} current={folder} />
         <main>{children}</main>
       </div>
     </Context.Provider>
