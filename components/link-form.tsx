@@ -47,6 +47,7 @@ export function LinkForm() {
           name="folder"
           defaultValue={folder === "All" ? folders[0] : folder}
         >
+          {!folders.length && <option value="All">전체 링크</option>}
           {folders.map((name) => (
             <option key={name}>{name}</option>
           ))}

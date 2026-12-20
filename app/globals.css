@@ -413,3 +413,57 @@ nav a svg, section button {
     display: none;
   }
 }
+
+.folder-row {
+  position: relative;
+}
+.folder-row > button {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 8px;
+  border-radius: 10px;
+  color: #bc2938;
+  opacity: 0;
+  pointer-events: none;
+}
+.folder-row:is(:hover, :focus-within) button {
+  opacity: 1;
+  pointer-events: auto;
+}
+.folder-row:is(:hover, :focus-within) span {
+  visibility: hidden;
+}
+.folder-row > button:hover {
+  background: #ffe7ea;
+}
+nav dialog h2 {
+  display: block;
+  margin: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.danger {
+  background: #c22a3a;
+}
+.danger:hover {
+  background: #a31e2d;
+}
+@media (max-width: 780px) {
+  .folder-row a {
+    gap: 16px;
+  }
+}
+@media (hover: none) {
+  .folder-row > button {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .folder-row a {
+    padding-right: 44px;
+  }
+  .folder-row:is(:hover, :focus-within) span {
+    visibility: visible;
+  }
+}
