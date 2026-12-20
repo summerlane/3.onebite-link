@@ -292,6 +292,7 @@ main > h1 {
   font-weight: 600;
 }
 .link-form input,
+.link-form textarea,
 .link-form select {
   display: block;
   width: 100%;
@@ -307,6 +308,11 @@ main > h1 {
 .link-form :is(input, select):focus {
   outline: none;
   border-color: #2ac1bc;
+}
+.link-form textarea {
+  height: auto;
+  padding-block: 10px;
+  resize: vertical;
 }
 .link-form .primary {
   justify-self: end;
@@ -490,6 +496,7 @@ nav dialog h2 {
   display: block;
   height: 100%;
 }
+.edit-link,
 .delete-link {
   position: absolute;
   top: 10px;
@@ -504,11 +511,18 @@ nav dialog h2 {
   box-shadow: 0 1px 6px #0002;
   transition: opacity .2s ease, background-color .2s ease;
 }
+.edit-link {
+  right: 54px;
+  color: #007670;
+}
+.edit-link:hover {
+  background: #e9f9f8;
+}
 .delete-link:hover {
   background: #ffebed;
 }
 @media (hover: hover) and (pointer: fine) {
-  .link-card:not(:hover):not(:focus-within) .delete-link {
+  .link-card:not(:hover):not(:focus-within) :is(.edit-link, .delete-link) {
     opacity: 0;
     pointer-events: none;
   }

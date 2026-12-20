@@ -37,6 +37,18 @@ function readSaved(data: string | null): Bookmark[] {
   }
 }
 
+type LinkEdits = Pick<Bookmark, "title" | "description" | "folder">;
+const editsKey = "onebite-example-edits";
+const editsSnapshot = () => snapshot(editsKey);
+
+function readEdits(data: string | null): Record<string, LinkEdits> {
+  try {
+    return JSON.parse(data ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
 const hiddenKey = "onebite-hidden-examples";
 const hiddenSnapshot = () => snapshot(hiddenKey);
 
@@ -83,6 +95,7 @@ type Library = {
   links: Bookmark[];
   folder: string;
   add: (link: Bookmark) => void;
+  edit: (link: Bookmark, changes: LinkEdits) => string | undefined;
   remove: (link: Bookmark) => string | undefined;
   oldest: boolean;
   setOldest: (value: boolean) => void;
@@ -104,12 +117,15 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
 
   const namesById = new Map(folders.map((name) => [ids[name], name]));
   const hidden = hiddenExamples(useSyncExternalStore(subscribe, hiddenSnapshot, () => null));
+  const editData = useSyncExternalStore(subscribe, editsSnapshot, () => null);
+  const edits = readEdits(editData);
   const bookmarks = readSaved(data);
   const links = [
     ...bookmarks,
     ...examples.filter((link) => !hidden.includes(link.url)).map((link) => ({
       ...link,
-      folder: namesById.get(folderIds[link.folder]) ?? "All",
+      ...edits[link.url],
+      folder: namesById.get(edits[link.url]?.folder ?? folderIds[link.folder]) ?? "All",
     })),
   ];
   const [oldest, setOldest] = useState(false);
@@ -161,6 +177,34 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     if (!next && id === targetId) router.replace("/");
   }
 
+  function edit(link: Bookmark, changes: LinkEdits) {
+    const { folder, description } = changes;
+    const title = changes.title.trim();
+    if (!title) return "제목을 입력해 주세요.";
+    if (folder !== "All" && !folders.includes(folder)) return "폴더를 다시 선택해 주세요.";
+    try {
+      if (!links.includes(link) || folderSnapshot() !== saved ||
+          snapshot() !== data || editsSnapshot() !== editData) {
+        return "목록이 변경되었습니다. 다시 선택해 주세요.";
+      }
+      const index = bookmarks.indexOf(link);
+      if (index === -1) {
+        // Example links follow folder renames through their stable folder IDs.
+        localStorage.setItem(editsKey, JSON.stringify({
+          ...edits,
+          [link.url]: { title, description, folder: ids[folder] ?? "All" },
+        }));
+      } else {
+        const updated = [...bookmarks];
+        updated[index] = { ...link, title, description, folder };
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+      }
+      window.dispatchEvent(new Event("storage"));
+    } catch {
+      return "링크를 수정하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
+    }
+  }
+
   function remove(link: Bookmark) {
     if (!links.includes(link)) return "목록이 변경되었습니다. 다시 선택해 주세요.";
     try {
@@ -192,7 +236,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     router.push(folderPath(link.folder, ids));
   }
   return (
-    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, remove, oldest, setOldest }}>
+    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, edit, remove, oldest, setOldest }}>
       <Header addFolder={addFolder} />
       <div className="workspace">
         <Sidebar updateFolder={updateFolder} folders={folders} ids={ids} links={links} current={folder} />
