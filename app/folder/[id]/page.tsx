@@ -1,17 +1,17 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { LinkGrid } from "@/components/link-grid";
-import { folderIds } from "@/lib/bookmarks";
 
-export function generateStaticParams() {
-  return Object.values(folderIds).map((id) => ({ id }));
+export default function FolderPage(props: PageProps<"/folder/[id]">) {
+  return (
+    <Suspense fallback={<p>폴더를 불러오는 중입니다.</p>}>
+      <FolderLinks {...props} />
+    </Suspense>
+  );
 }
 
-export default async function FolderPage({
-  params,
-}: PageProps<"/folder/[id]">) {
+async function FolderLinks({ params }: PageProps<"/folder/[id]">) {
   const { id } = await params;
-  const folder = Object.keys(folderIds).find((name) => folderIds[name] === id);
-  if (id.startsWith("custom-")) return <LinkGrid custom />;
-  if (!folder) notFound();
-  return <LinkGrid folder={folder} />;
+  if (!id.startsWith("custom-")) notFound();
+  return <LinkGrid custom />;
 }

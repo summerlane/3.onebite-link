@@ -11,11 +11,7 @@ import { createClient } from "@/utils/supabase/client";
 import { Header } from "@/components/header";
 import { Sidebar } from "@/components/sidebar";
 import { useRouter, useParams } from "next/navigation";
-import {
-  examples,
-  folderIds,
-  type Bookmark,
-} from "@/lib/bookmarks";
+import type { Bookmark } from "@/lib/bookmarks";
 
 const storageKey = "onebite-links";
 
@@ -39,54 +35,26 @@ function readSaved(data: string | null): Bookmark[] {
 }
 
 type LinkEdits = Pick<Bookmark, "title" | "description" | "folder">;
-const editsKey = "onebite-example-edits";
-const editsSnapshot = () => snapshot(editsKey);
-
-function readEdits(data: string | null): Record<string, LinkEdits> {
-  try {
-    return JSON.parse(data ?? "{}") ?? {};
-  } catch {
-    return {};
-  }
-}
-
-const hiddenKey = "onebite-hidden-examples";
-const hiddenSnapshot = () => snapshot(hiddenKey);
-
-function hiddenExamples(data: string | null): string[] {
-  try {
-    const urls = JSON.parse(data ?? "[]");
-    return Array.isArray(urls) ? urls : [];
-  } catch {
-    return [];
-  }
-}
 
 const folderKey = "onebite-folders";
 const folderSnapshot = () => snapshot(folderKey);
 
 function readFolders(data: string | null): Record<string, string> {
   try {
-    const saved = { ...folderIds, ...JSON.parse(data ?? "{}") };
+    const saved = JSON.parse(data ?? "{}");
     return Object.fromEntries(
       Object.entries(saved).filter(
-        ([, id]) => typeof id === "string" &&
-          (Object.values(folderIds).includes(id) || id.startsWith("custom-")),
+        (entry): entry is [string, string] =>
+          typeof entry[1] === "string" && entry[1].startsWith("custom-"),
       ),
-    ) as Record<string, string>;
+    );
   } catch {
-    return { ...folderIds };
+    return {};
   }
 }
 
 function saveFolders(ids: Record<string, string>) {
-  // Keep deleted default folders hidden when merging with the built-in list.
-  const changes: Record<string, string | null> = { ...ids };
-  for (const name of Object.keys(folderIds)) {
-    if (ids[name] === folderIds[name]) delete changes[name];
-    else if (!Object.hasOwn(ids, name)) changes[name] = null;
-  }
-  localStorage.setItem(folderKey, JSON.stringify(changes));
+  localStorage.setItem(folderKey, JSON.stringify(ids));
   window.dispatchEvent(new Event("storage"));
 }
 
@@ -178,15 +146,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const ids = { ...localIds, ...remoteIds };
   const folders = Object.keys(localIds)
     .filter((name) => !Object.hasOwn(remoteIds, name))
-    .sort((a, b) => (Number(ids[a]) || Infinity) - (Number(ids[b]) || Infinity))
     .concat(rows.map(({ name }) => name));
   const folder = folders.find((name) => ids[name] === id) ?? "All";
   const data = useSyncExternalStore(subscribe, snapshot, () => null);
 
   const namesById = new Map(folders.map((name) => [ids[name], name]));
-  const hidden = hiddenExamples(useSyncExternalStore(subscribe, hiddenSnapshot, () => null));
-  const editData = useSyncExternalStore(subscribe, editsSnapshot, () => null);
-  const edits = readEdits(editData);
   const bookmarks = readSaved(data);
   const links: Bookmark[] = [
     ...linkRows.flatMap((row) => {
@@ -203,11 +167,6 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       }];
     }),
     ...bookmarks,
-    ...examples.filter((link) => !hidden.includes(link.url)).map((link) => ({
-      ...link,
-      ...edits[link.url],
-      folder: namesById.get(edits[link.url]?.folder ?? folderIds[link.folder]) ?? "All",
-    })),
   ];
   const [oldest, setOldest] = useState(false);
   async function addFolder(name: string) {
@@ -317,22 +276,13 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
     if (folder !== "All" && !folders.includes(folder)) return "폴더를 다시 선택해 주세요.";
     try {
-      if (!links.includes(link) || folderSnapshot() !== saved ||
-          snapshot() !== data || editsSnapshot() !== editData) {
+      const index = bookmarks.indexOf(link);
+      if (index === -1 || folderSnapshot() !== saved || snapshot() !== data) {
         return "목록이 변경되었습니다. 다시 선택해 주세요.";
       }
-      const index = bookmarks.indexOf(link);
-      if (index === -1) {
-        // Example links follow folder renames through their stable folder IDs.
-        localStorage.setItem(editsKey, JSON.stringify({
-          ...edits,
-          [link.url]: { title, description, folder: ids[folder] ?? "All" },
-        }));
-      } else {
-        const updated = [...bookmarks];
-        updated[index] = { ...link, title, description, folder };
-        localStorage.setItem(storageKey, JSON.stringify(updated));
-      }
+      const updated = [...bookmarks];
+      updated[index] = { ...link, title, description, folder };
+      localStorage.setItem(storageKey, JSON.stringify(updated));
       window.dispatchEvent(new Event("storage"));
     } catch {
       return "링크를 수정하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
@@ -356,20 +306,13 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    if (!links.includes(link)) return "목록이 변경되었습니다. 다시 선택해 주세요.";
     try {
       const index = bookmarks.indexOf(link);
-      if (index === -1) {
-        const urls = hiddenExamples(localStorage.getItem(hiddenKey));
-        localStorage.setItem(hiddenKey, JSON.stringify([...urls, link.url]));
-      } else {
-        // The index identifies one occurrence, even for identical saved links.
-        if (localStorage.getItem(storageKey) !== data) {
-          return "목록이 변경되었습니다. 다시 선택해 주세요.";
-        }
-        const remaining = bookmarks.filter((_, i) => i !== index);
-        localStorage.setItem(storageKey, JSON.stringify(remaining));
+      if (index === -1 || localStorage.getItem(storageKey) !== data) {
+        return "목록이 변경되었습니다. 다시 선택해 주세요.";
       }
+      const remaining = bookmarks.filter((_, i) => i !== index);
+      localStorage.setItem(storageKey, JSON.stringify(remaining));
       window.dispatchEvent(new Event("storage"));
     } catch {
       return "링크를 삭제하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
