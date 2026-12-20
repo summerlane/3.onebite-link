@@ -14,6 +14,8 @@ export type Bookmark = {
   url: string;
   folder: string;
   brand?: string;
+  description?: string;
+  thumbnail?: string;
 };
 
 export const examples: Bookmark[] = [

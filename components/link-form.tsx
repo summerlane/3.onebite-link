@@ -5,30 +5,45 @@ import { useLibrary } from "./library-provider";
 
 export function LinkForm() {
   const { folders, folder, add } = useLibrary();
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   return (
     <form
       className="link-form"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
+        if (saving) return;
+        const form = event.currentTarget;
+        const data = new FormData(form);
         const url = URL.parse(String(data.get("url")));
-        if (!url || !["https:", "http:"].includes(url.protocol)) {
+        if (!url || url.username || url.password || !["https:", "http:"].includes(url.protocol)) {
           setError("http:// 또는 https://로 시작하는 링크를 입력해 주세요.");
           return;
         }
+        setSaving(true);
+        setError("");
+        const preview = await fetch("/api/og", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: url.href }),
+          signal: AbortSignal.timeout(7000),
+        }).then((response) => response.ok ? response.json() : null).catch(() => null);
+
         try {
           add({
             url: url.href,
-            title: url.hostname,
+            title: preview?.title || url.hostname,
+            description: preview?.description,
+            thumbnail: preview?.thumbnail,
             folder: String(data.get("folder")),
           });
-          event.currentTarget.reset();
-          setError("");
+          form.reset();
         } catch {
           setError(
             "링크를 저장하지 못했습니다. 브라우저 저장 공간과 권한을 확인해 주세요.",
           );
+        } finally {
+          setSaving(false);
         }
       }}
     >
@@ -36,6 +51,7 @@ export function LinkForm() {
         링크
         <input
           type="url"
+          disabled={saving}
           name="url"
           placeholder="https://example.com"
           required
@@ -44,6 +60,7 @@ export function LinkForm() {
       <label>
         폴더
         <select
+          disabled={saving}
           name="folder"
           defaultValue={folder === "All" ? folders[0] : folder}
         >
@@ -54,8 +71,8 @@ export function LinkForm() {
         </select>
       </label>
       {error && <p role="alert">{error}</p>}
-      <button className="primary" type="submit">
-        저장
+      <button className="primary" type="submit" disabled={saving}>
+        {saving ? "저장 중…" : "확인"}
       </button>
     </form>
   );

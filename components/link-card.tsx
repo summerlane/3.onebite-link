@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { Bookmark } from "@/lib/bookmarks";
 
 function Cover({ brand }: { brand: string }) {
@@ -93,10 +96,26 @@ function Cover({ brand }: { brand: string }) {
 }
 
 export function LinkCard({ link }: { link: Bookmark }) {
+  const [failed, setFailed] = useState<string>();
   const host = new URL(link.url).hostname;
   return (
     <a href={link.url} target="_blank" rel="noopener noreferrer">
-      <Cover brand={link.brand ?? host} />
+      {link.thumbnail && failed !== link.thumbnail ? (
+        <div className="cover">
+          {/* External bookmark images can come from any domain. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={link.thumbnail}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="size-full object-cover"
+            onError={() => setFailed(link.thumbnail)}
+          />
+        </div>
+      ) : (
+        <Cover brand={link.brand ?? host} />
+      )}
       <div className="details">
         <h2>{link.title}</h2>
         <span>{host}</span>
