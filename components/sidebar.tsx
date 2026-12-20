@@ -10,12 +10,13 @@ export function Sidebar({
   ids: Record<string, string>;
   links: Bookmark[];
   current: string;
-  updateFolder: (name: string, id: string, newName?: string) => string | undefined;
+  updateFolder: (name: string, id: string, newName?: string) => Promise<string | undefined>;
 }) {
   const editDialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState<{ name: string; id: string }>();
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   function item(name: string, index: number) {
@@ -58,7 +59,7 @@ export function Sidebar({
         </span>
       </Link>
     );
-    if (all || ids[name].startsWith("custom-db-")) return link;
+    if (all) return link;
     return (
       <div className="folder-row" key={ids[name]}>
         {link}
@@ -79,20 +80,22 @@ export function Sidebar({
             <path d="M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16Z" />
           </svg>
         </button>
-        <button
-          type="button"
-          aria-label={name + " 폴더 삭제"}
-          aria-haspopup="dialog"
-          onClick={() => {
-            setTarget({ name, id: ids[name] });
-            setError("");
-            dialog.current?.showModal();
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-          </svg>
-        </button>
+        {!ids[name].startsWith("custom-db-") && (
+          <button
+            type="button"
+            aria-label={name + " 폴더 삭제"}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setTarget({ name, id: ids[name] });
+              setError("");
+              dialog.current?.showModal();
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+            </svg>
+          </button>
+        )}
       </div>
     );
   }
@@ -101,13 +104,15 @@ export function Sidebar({
       {item("All", -1)}
       <h2>폴더</h2>
       {folders.map(item)}
-      <dialog ref={editDialog} aria-labelledby="edit-title">
+      <dialog ref={editDialog} aria-labelledby="edit-title" onCancel={(event) => { if (saving) event.preventDefault(); }}>
         <form
           className="link-form"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
-            if (!target || !input.current) return;
-            const message = updateFolder(target.name, target.id, input.current.value);
+            if (saving || !target || !input.current) return;
+            setSaving(true);
+            const message = await updateFolder(target.name, target.id, input.current.value);
+            setSaving(false);
             if (message) setError(message);
             else editDialog.current?.close();
           }}
@@ -115,14 +120,14 @@ export function Sidebar({
           <h2 id="edit-title">폴더 이름 수정</h2>
           <label>
             폴더 이름
-            <input ref={input} required onChange={() => setError("")} />
+            <input disabled={saving} ref={input} required onChange={() => setError("")} />
           </label>
           {error && <p role="alert">{error}</p>}
           <div className="folder-actions">
-            <button type="button" className="primary secondary" onClick={() => editDialog.current?.close()}>
+            <button disabled={saving} type="button" className="primary secondary" onClick={() => editDialog.current?.close()}>
               취소
             </button>
-            <button className="primary" type="submit">저장</button>
+            <button className="primary" type="submit" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
           </div>
         </form>
       </dialog>
@@ -135,9 +140,9 @@ export function Sidebar({
             <button className="primary secondary" onClick={() => dialog.current?.close()}>
               취소
             </button>
-            <button className="primary danger" onClick={() => {
+            <button className="primary danger" onClick={async () => {
               if (!target) return;
-              const message = updateFolder(target.name, target.id);
+              const message = await updateFolder(target.name, target.id);
               if (message) setError(message);
               else dialog.current?.close();
             }}>

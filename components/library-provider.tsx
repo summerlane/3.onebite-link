@@ -179,16 +179,35 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function updateFolder(name: string, targetId: string, newName?: string) {
+  async function updateFolder(name: string, targetId: string, newName?: string) {
     const next = newName?.trim();
     if (next === "") return "폴더 이름을 입력해 주세요.";
+    if (next === name) return;
+    if (next && (next === "All" || next === "전체 링크" || Object.hasOwn(ids, next))) {
+      return "이미 사용 중인 폴더 이름입니다.";
+    }
+
+    const remote = rows.find((row) => "custom-db-" + row.id === targetId);
+    if (remote) {
+      if (!next || remote.name !== name) return "폴더를 다시 확인해 주세요.";
+      try {
+        const { data, error } = await createClient()
+          .from("folders")
+          .update({ name: next })
+          .eq("id", remote.id)
+          .eq("name", name)
+          .select("id, name")
+          .single();
+        if (error) throw error;
+        setRows((current) => current.map((row) => row.id === remote.id ? data : row));
+      } catch {
+        return "폴더 이름을 수정하지 못했습니다. 새로고침 후 다시 시도해 주세요.";
+      }
+    }
+
     try {
       const latest = readFolders(localStorage.getItem(folderKey));
-      if (latest[name] !== targetId) return "폴더가 변경되었습니다. 다시 확인해 주세요.";
-      if (next === name) return;
-      if (next && (next === "All" || next === "전체 링크" || Object.hasOwn(ids, next))) {
-        return "이미 사용 중인 폴더 이름입니다.";
-      }
+      if (!remote && latest[name] !== targetId) return "폴더가 변경되었습니다. 다시 확인해 주세요.";
       const original = localStorage.getItem(storageKey);
       const bookmarks = readSaved(original);
       if (bookmarks.some((link) => link.folder === name)) {
@@ -196,6 +215,10 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           link.folder === name ? { ...link, folder: next ?? "All" } : link,
         );
         localStorage.setItem(storageKey, JSON.stringify(updated));
+      }
+      if (remote) {
+        window.dispatchEvent(new Event("storage"));
+        return;
       }
       const updatedIds = Object.fromEntries(
         Object.entries(latest).flatMap(([key, value]) => {
@@ -210,6 +233,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
     } catch {
+      if (remote) return "폴더 이름은 수정했지만 브라우저에 저장된 링크를 갱신하지 못했습니다.";
       return "폴더 변경 사항을 저장하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
     }
     if (!next && id === targetId) router.replace("/");
