@@ -110,7 +110,7 @@ type Library = {
   links: Bookmark[];
   folder: string;
   add: (link: Omit<Bookmark, "folder">, folderId: number | null) => Promise<void>;
-  edit: (link: Bookmark, changes: LinkEdits) => string | undefined;
+  edit: (link: Bookmark, changes: LinkEdits) => Promise<string | undefined>;
   remove: (link: Bookmark) => string | undefined;
   oldest: boolean;
   setOldest: (value: boolean) => void;
@@ -194,6 +194,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       if (!url || !["https:", "http:"].includes(url.protocol)) return [];
       return [{
         id: row.id,
+        folderId: row.folder_id,
         url: row.url,
         title: row.title || url.hostname,
         description: row.description ?? undefined,
@@ -291,10 +292,29 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     if (!next && id === targetId) router.replace("/");
   }
 
-  function edit(link: Bookmark, changes: LinkEdits) {
+  async function edit(link: Bookmark, changes: LinkEdits) {
     const { folder, description } = changes;
     const title = changes.title.trim();
     if (!title) return "제목을 입력해 주세요.";
+    if (link.id !== undefined) {
+      const folderId = folder === "All" ? null : Number(folder);
+      if (folderId !== null && !rows.some((row) => row.id === folderId)) {
+        return "폴더를 다시 선택해 주세요.";
+      }
+      try {
+        const { data, error } = await createClient()
+          .from("links")
+          .update({ title, description: description || null, folder_id: folderId })
+          .eq("id", link.id)
+          .select(linkColumns)
+          .single();
+        if (error) throw error;
+        setLinkRows((current) => current.map((row) => row.id === link.id ? data : row));
+        return;
+      } catch {
+        return "링크를 수정하지 못했습니다. 다시 시도해 주세요.";
+      }
+    }
     if (folder !== "All" && !folders.includes(folder)) return "폴더를 다시 선택해 주세요.";
     try {
       if (!links.includes(link) || folderSnapshot() !== saved ||
