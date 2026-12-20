@@ -58,7 +58,7 @@ export function Sidebar({
         </span>
       </Link>
     );
-    if (all) return link;
+    if (all || ids[name].startsWith("custom-db-")) return link;
     return (
       <div className="folder-row" key={ids[name]}>
         {link}

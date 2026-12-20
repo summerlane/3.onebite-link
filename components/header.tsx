@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-export function Header({ addFolder }: { addFolder: (name: string) => string | undefined }) {
+export function Header({ addFolder, ready }: {
+  addFolder: (name: string) => Promise<string | undefined>;
+  ready: boolean;
+}) {
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   return (
@@ -20,7 +25,7 @@ export function Header({ addFolder }: { addFolder: (name: string) => string | un
           한입 링크
         </strong>
       </Link>
-      <button className="primary secondary" type="button" aria-haspopup="dialog"
+      <button className="primary secondary" type="button" aria-haspopup="dialog" disabled={!ready || saving}
         onClick={() => dialog.current?.showModal()}>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M3 5h7l2 3h9v12H3ZM12 11v6m-3-3h6" />
@@ -31,22 +36,28 @@ export function Header({ addFolder }: { addFolder: (name: string) => string | un
         event.currentTarget.querySelector("form")?.reset();
         setError("");
       }}>
-        <form className="link-form" onSubmit={(event) => {
+        <form className="link-form" onSubmit={async (event) => {
           event.preventDefault();
           const name = String(new FormData(event.currentTarget).get("name")).trim();
-          const message = name ? addFolder(name) : "폴더 이름을 입력해 주세요.";
-          if (message) setError(message);
+          if (submitting.current) return;
+          if (!name) return setError("폴더 이름을 입력해 주세요.");
+          submitting.current = true;
+          setSaving(true);
+          const message = await addFolder(name);
+          submitting.current = false;
+          setSaving(false);
+          if (message && dialog.current?.open) setError(message);
           else dialog.current?.close();
         }}>
           <h2 id="folder-title">새 폴더</h2>
           <label>
             폴더 이름
-            <input name="name" placeholder="폴더 이름을 입력하세요" required onChange={() => setError("")} />
+            <input disabled={saving} name="name" placeholder="폴더 이름을 입력하세요" required onChange={() => setError("")} />
           </label>
           {error && <p role="alert">{error}</p>}
           <div className="folder-actions">
             <button className="primary secondary" type="button" onClick={() => dialog.current?.close()}>취소</button>
-            <button className="primary" type="submit">저장</button>
+            <button className="primary" type="submit" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
           </div>
         </form>
       </dialog>

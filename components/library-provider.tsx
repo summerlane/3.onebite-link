@@ -3,9 +3,11 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useSyncExternalStore,
   useState,
 } from "react";
+import { createClient } from "@/utils/supabase/client";
 import { Header } from "@/components/header";
 import { Sidebar } from "@/components/sidebar";
 import { useRouter, useParams } from "next/navigation";
@@ -89,6 +91,8 @@ function saveFolders(ids: Record<string, string>) {
   window.dispatchEvent(new Event("storage"));
 }
 
+type Folder = { id: number; name: string };
+
 type Library = {
   foldersReady: boolean;
   folders: string[];
@@ -110,8 +114,37 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { id } = useParams();
   const saved = useSyncExternalStore<string | null | undefined>(subscribe, folderSnapshot, () => undefined);
-  const ids = readFolders(saved ?? null);
-  const folders = Object.keys(ids).sort((a, b) => (Number(ids[a]) || Infinity) - (Number(ids[b]) || Infinity));
+  const [rows, setRows] = useState<Folder[]>([]);
+  const [folderStatus, setFolderStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let active = true;
+    async function loadFolders() {
+      try {
+        const { data, error } = await createClient()
+          .from("folders")
+          .select("id, name")
+          .order("created_at")
+          .order("id");
+        if (!active) return;
+        if (error) throw error;
+        setRows(data);
+        setFolderStatus("ready");
+      } catch {
+        if (active) setFolderStatus("error");
+      }
+    }
+    loadFolders();
+    return () => { active = false; };
+  }, []);
+
+  const localIds = readFolders(saved ?? null);
+  const remoteIds = Object.fromEntries(rows.map(({ id, name }) => [name, "custom-db-" + id]));
+  const ids = { ...localIds, ...remoteIds };
+  const folders = Object.keys(localIds)
+    .filter((name) => !Object.hasOwn(remoteIds, name))
+    .sort((a, b) => (Number(ids[a]) || Infinity) - (Number(ids[b]) || Infinity))
+    .concat(rows.map(({ name }) => name));
   const folder = folders.find((name) => ids[name] === id) ?? "All";
   const data = useSyncExternalStore(subscribe, snapshot, () => null);
 
@@ -129,15 +162,20 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     })),
   ];
   const [oldest, setOldest] = useState(false);
-  function addFolder(name: string) {
-    const latest = readFolders(folderSnapshot());
-    if (name === "All" || name === "전체 링크" || Object.hasOwn(latest, name)) {
+  async function addFolder(name: string) {
+    if (name === "All" || name === "전체 링크" || Object.hasOwn(ids, name)) {
       return "이미 사용 중인 폴더 이름입니다.";
     }
     try {
-      saveFolders({ ...latest, [name]: "custom-" + crypto.randomUUID() });
+      const { data, error } = await createClient()
+        .from("folders")
+        .insert({ name })
+        .select("id, name")
+        .single();
+      if (error) throw error;
+      setRows((current) => [...current, data]);
     } catch {
-      return "폴더를 저장하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
+      return "폴더를 저장하지 못했습니다. 다시 시도해 주세요.";
     }
   }
 
@@ -148,7 +186,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       const latest = readFolders(localStorage.getItem(folderKey));
       if (latest[name] !== targetId) return "폴더가 변경되었습니다. 다시 확인해 주세요.";
       if (next === name) return;
-      if (next && (next === "All" || next === "전체 링크" || Object.hasOwn(latest, next))) {
+      if (next && (next === "All" || next === "전체 링크" || Object.hasOwn(ids, next))) {
         return "이미 사용 중인 폴더 이름입니다.";
       }
       const original = localStorage.getItem(storageKey);
@@ -236,8 +274,9 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     router.push(folderPath(link.folder, ids));
   }
   return (
-    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, edit, remove, oldest, setOldest }}>
-      <Header addFolder={addFolder} />
+    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined && folderStatus !== "loading", folder, add, edit, remove, oldest, setOldest }}>
+      <Header addFolder={addFolder} ready={folderStatus === "ready"} />
+      {folderStatus === "error" && <p role="alert">폴더를 불러오지 못했습니다. 새로고침해 주세요.</p>}
       <div className="workspace">
         <Sidebar updateFolder={updateFolder} folders={folders} ids={ids} links={links} current={folder} />
         <main>{children}</main>
