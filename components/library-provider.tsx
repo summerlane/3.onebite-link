@@ -111,7 +111,7 @@ type Library = {
   folder: string;
   add: (link: Omit<Bookmark, "folder">, folderId: number | null) => Promise<void>;
   edit: (link: Bookmark, changes: LinkEdits) => Promise<string | undefined>;
-  remove: (link: Bookmark) => string | undefined;
+  remove: (link: Bookmark) => Promise<string | undefined>;
   oldest: boolean;
   setOldest: (value: boolean) => void;
 };
@@ -339,7 +339,23 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function remove(link: Bookmark) {
+  async function remove(link: Bookmark) {
+    if (link.id !== undefined) {
+      try {
+        const { error } = await createClient()
+          .from("links")
+          .delete()
+          .eq("id", link.id)
+          .select("id")
+          .single();
+        if (error) throw error;
+        setLinkRows((current) => current.filter((row) => row.id !== link.id));
+        return;
+      } catch {
+        return "링크를 삭제하지 못했습니다. 새로고침 후 다시 시도해 주세요.";
+      }
+    }
+
     if (!links.includes(link)) return "목록이 변경되었습니다. 다시 선택해 주세요.";
     try {
       const index = bookmarks.indexOf(link);

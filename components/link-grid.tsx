@@ -56,22 +56,20 @@ export function LinkGrid({ folder: initial = "All", custom }: { folder?: string;
                 <path d="m15 5 4 4M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Z" />
               </svg>
             </button>
-            {link.id === undefined && (
-              <button
-                className="delete-link"
-                aria-label={link.title + " 링크 삭제"}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  setTarget(link);
-                  setError("");
-                  dialog.current?.showModal();
-                }}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden>
-                  <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-                </svg>
-              </button>
-            )}
+            <button
+              className="delete-link"
+              aria-label={link.title + " 링크 삭제"}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setTarget(link);
+                setError("");
+                dialog.current?.showModal();
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+              </svg>
+            </button>
           </div>
         ))}
       </div>
@@ -120,22 +118,25 @@ export function LinkGrid({ folder: initial = "All", custom }: { folder?: string;
           </form>
         )}
       </dialog>
-      <dialog ref={dialog} aria-labelledby="delete-link-title" aria-describedby="delete-link-info">
+      <dialog ref={dialog} aria-labelledby="delete-link-title" aria-describedby="delete-link-info"
+        onCancel={(event) => { if (saving) event.preventDefault(); }}>
         <div className="link-form">
           <h2 id="delete-link-title">링크를 삭제할까요?</h2>
           <div id="delete-link-info">{target?.title}</div>
           {error && <p role="alert">{error}</p>}
           <div className="folder-actions">
-            <button className="primary secondary" onClick={() => dialog.current?.close()}>
+            <button disabled={saving} className="primary secondary" onClick={() => dialog.current?.close()}>
               취소
             </button>
-            <button className="primary danger" onClick={() => {
-              if (!target) return;
-              const message = remove(target);
+            <button disabled={saving} className="primary danger" onClick={async () => {
+              if (!target || saving) return;
+              setSaving(true);
+              const message = await remove(target);
+              setSaving(false);
               if (message) setError(message);
               else dialog.current?.close();
             }}>
-              삭제
+              {saving ? "삭제 중…" : "삭제"}
             </button>
           </div>
         </div>
