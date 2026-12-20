@@ -1,8 +1,11 @@
 "use client";
 import { useLibrary } from "@/components/library-provider";
 import { LinkCard } from "@/components/link-card";
-export function LinkGrid({ folder = "All" }: { folder?: string }) {
-  const { links, oldest, setOldest } = useLibrary();
+export function LinkGrid({ folder: initial = "All", custom }: { folder?: string; custom?: boolean }) {
+  const { foldersReady, folder: current, links, oldest, setOldest } = useLibrary();
+  if (custom && !foldersReady) return <p>폴더를 불러오는 중입니다.</p>;
+  if (custom && current === "All") return <p>이 브라우저에서 폴더를 찾을 수 없습니다.</p>;
+  const folder = custom ? current : initial;
   const visible = links.filter(
     (link) => folder === "All" || link.folder === folder,
   );

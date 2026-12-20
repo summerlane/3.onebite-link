@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { folders } from "@/lib/bookmarks";
 import { useLibrary } from "./library-provider";
 
 export function LinkForm() {
-  const { folder, add } = useLibrary();
+  const { folders, folder, add } = useLibrary();
   const [error, setError] = useState("");
   return (
     <form

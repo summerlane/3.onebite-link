@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { folders, folderPath, type Bookmark } from "@/lib/bookmarks";
+import { folderPath, type Bookmark } from "@/lib/bookmarks";
 
 export function Sidebar({
-  links,
+  folders, ids, links,
   current,
 }: {
+  folders: string[];
+  ids: Record<string, string>;
   links: Bookmark[];
   current: string;
 }) {
@@ -14,7 +16,7 @@ export function Sidebar({
       <Link
         key={name}
         aria-current={current === name ? "page" : undefined}
-        href={folderPath(name)}
+        href={folderPath(name, ids)}
       >
         <svg viewBox="0 0 24 24" aria-hidden>
           {all ? (
@@ -33,7 +35,7 @@ export function Sidebar({
           ) : (
             <path
               fill={
-                ["#a18afb", "#6faafa", "#ffbc59", "#fa8ead", "#56c8aa"][index]
+                ["#a18afb", "#6faafa", "#ffbc59", "#fa8ead", "#56c8aa"][index % 5]
               }
               stroke="none"
               d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"

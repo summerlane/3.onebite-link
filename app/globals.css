@@ -364,3 +364,52 @@ main > h1 {
     height: 160px;
   }
 }
+
+header > .secondary {
+  margin-left: auto;
+}
+.secondary {
+  color: #007670;
+  background: #e1f8f6;
+}
+.secondary:hover {
+  background: #c7f1ee;
+}
+dialog {
+  margin: auto;
+  width: min(400px, 92vw);
+  border-radius: 16px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #0006;
+}
+dialog .link-form {
+  margin: 0;
+}
+dialog h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.folder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+nav a, h1 {
+  overflow-wrap: anywhere;
+}
+nav a svg, section button {
+  flex-shrink: 0;
+}
+@media (max-width: 400px) {
+  header {
+    padding: 0 10px;
+  }
+  header .primary {
+    padding-inline: 10px;
+  }
+  header > .primary svg {
+    display: none;
+  }
+}

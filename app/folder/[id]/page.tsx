@@ -11,6 +11,7 @@ export default async function FolderPage({
 }: PageProps<"/folder/[id]">) {
   const { id } = await params;
   const folder = Object.keys(folderIds).find((name) => folderIds[name] === id);
+  if (id.startsWith("custom-")) return <LinkGrid custom />;
   if (!folder) notFound();
   return <LinkGrid folder={folder} />;
 }

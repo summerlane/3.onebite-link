@@ -1,5 +1,9 @@
 import Link from "next/link";
-export function Header() {
+import { useRef, useState } from "react";
+
+export function Header({ addFolder }: { addFolder: (name: string) => string | undefined }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
   return (
     <header>
       <Link href="/">
@@ -16,6 +20,36 @@ export function Header() {
           한입 링크
         </strong>
       </Link>
+      <button className="primary secondary" type="button" aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M3 5h7l2 3h9v12H3ZM12 11v6m-3-3h6" />
+        </svg>
+        새 폴더
+      </button>
+      <dialog ref={dialog} aria-labelledby="folder-title" onClose={(event) => {
+        event.currentTarget.querySelector("form")?.reset();
+        setError("");
+      }}>
+        <form className="link-form" onSubmit={(event) => {
+          event.preventDefault();
+          const name = String(new FormData(event.currentTarget).get("name")).trim();
+          const message = name ? addFolder(name) : "폴더 이름을 입력해 주세요.";
+          if (message) setError(message);
+          else dialog.current?.close();
+        }}>
+          <h2 id="folder-title">새 폴더</h2>
+          <label>
+            폴더 이름
+            <input name="name" placeholder="폴더 이름을 입력하세요" required onChange={() => setError("")} />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <div className="folder-actions">
+            <button className="primary secondary" type="button" onClick={() => dialog.current?.close()}>취소</button>
+            <button className="primary" type="submit">저장</button>
+          </div>
+        </form>
+      </dialog>
       <Link className="primary" href="/new">
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M12 4V20M4 12H20" />

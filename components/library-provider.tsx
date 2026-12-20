@@ -12,7 +12,7 @@ import { useRouter, useParams } from "next/navigation";
 import {
   examples,
   folderPath,
-  folders,
+  folders as defaults,
   folderIds,
   type Bookmark,
 } from "@/lib/bookmarks";
@@ -23,9 +23,9 @@ function subscribe(refresh: () => void) {
   window.addEventListener("storage", refresh);
   return () => window.removeEventListener("storage", refresh);
 }
-function snapshot() {
+function snapshot(key = storageKey) {
   try {
-    return localStorage.getItem(storageKey);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -38,7 +38,25 @@ function readSaved(data: string | null): Bookmark[] {
   }
 }
 
+const folderKey = "onebite-folders";
+const folderSnapshot = () => snapshot(folderKey);
+
+function readFolders(data: string | null): Record<string, string> {
+  try {
+    const saved = JSON.parse(data ?? "{}");
+    return Object.fromEntries(
+      Object.entries(saved).filter(
+        ([name, id]) => !defaults.includes(name) && typeof id === "string" && id.startsWith("custom-"),
+      ),
+    ) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
 type Library = {
+  foldersReady: boolean;
+  folders: string[];
   links: Bookmark[];
   folder: string;
   add: (link: Bookmark) => void;
@@ -54,11 +72,30 @@ export function useLibrary() {
 export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { id } = useParams();
-  const folder = folders.find((name) => folderIds[name] === id) ?? "All";
+  const saved = useSyncExternalStore<string | null | undefined>(subscribe, folderSnapshot, () => undefined);
+  const custom = readFolders(saved ?? null);
+  const folders = [...defaults, ...Object.keys(custom)];
+  const ids = { ...folderIds, ...custom };
+  const folder = folders.find((name) => ids[name] === id) ?? "All";
   const data = useSyncExternalStore(subscribe, snapshot, () => null);
 
   const links = [...readSaved(data), ...examples];
   const [oldest, setOldest] = useState(false);
+  function addFolder(name: string) {
+    const latest = readFolders(folderSnapshot());
+    if (name === "All" || name === "전체 링크" || defaults.includes(name) || Object.hasOwn(latest, name)) {
+      return "이미 사용 중인 폴더 이름입니다.";
+    }
+    try {
+      localStorage.setItem(folderKey, JSON.stringify({
+        ...latest, [name]: "custom-" + crypto.randomUUID(),
+      }));
+      window.dispatchEvent(new Event("storage"));
+    } catch {
+      return "폴더를 저장하지 못했습니다. 브라우저 저장 권한을 확인해 주세요.";
+    }
+  }
+
   function add(link: Bookmark) {
     localStorage.setItem(
       storageKey,
@@ -66,13 +103,13 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     );
     window.dispatchEvent(new Event("storage"));
     setOldest(false);
-    router.push(folderPath(link.folder));
+    router.push(folderPath(link.folder, ids));
   }
   return (
-    <Context.Provider value={{ links, folder, add, oldest, setOldest }}>
-      <Header />
+    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined, folder, add, oldest, setOldest }}>
+      <Header addFolder={addFolder} />
       <div className="workspace">
-        <Sidebar links={links} current={folder} />
+        <Sidebar folders={folders} ids={ids} links={links} current={folder} />
         <main>{children}</main>
       </div>
     </Context.Provider>

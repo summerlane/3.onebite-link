@@ -6,8 +6,8 @@ export const folderIds: Record<string, string> = {
   읽을거리: "5",
 };
 export const folders = Object.keys(folderIds);
-export function folderPath(name: string) {
-  return name === "All" ? "/" : "/folder/" + folderIds[name];
+export function folderPath(name: string, ids: Record<string, string>) {
+  return name === "All" ? "/" : "/folder/" + ids[name];
 }
 export type Bookmark = {
   title: string;
