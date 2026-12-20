@@ -40,7 +40,7 @@ export function Sidebar({
             />
           )}
         </svg>
-        {name}
+        {all ? "전체 링크" : name}
         <span>
           {all
             ? links.length

@@ -5,11 +5,13 @@ export function Header() {
       <Link href="/">
         <strong>
           <svg viewBox="0 0 32 32" aria-hidden>
-            <rect width="32" height="32" rx="10" fill="#7054ef" />
-            <path
-              fill="white"
-              d="M10 8Q10 7 12 7H20Q22 7 22 9V25L16 21L10 25Z"
-            />
+            <path fill="#2ac1bc" d="M3 8Q3 2 9 2H23Q29 2 29 8V28Q29 31 26 30L16 25L6 30Q3 31 3 28Z" />
+            <g fill="#153937">
+              <circle cx="11" cy="12" r="1.6" />
+              <circle cx="21" cy="12" r="1.6" />
+            </g>
+            <path d="M12 17Q16 22 20 17" fill="none" stroke="#153937" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="27" cy="5" r="4.5" fill="#ffd600" />
           </svg>
           한입 링크
         </strong>
