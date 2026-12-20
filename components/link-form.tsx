@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLibrary } from "./library-provider";
 
 export function LinkForm() {
-  const { folders, folder, add } = useLibrary();
+  const { dbFolders, canAdd, add } = useLibrary();
+  const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -12,7 +13,7 @@ export function LinkForm() {
       className="link-form"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (saving) return;
+        if (submitting.current || !canAdd) return;
         const form = event.currentTarget;
         const data = new FormData(form);
         const url = URL.parse(String(data.get("url")));
@@ -20,6 +21,7 @@ export function LinkForm() {
           setError("http:// 또는 https://로 시작하는 링크를 입력해 주세요.");
           return;
         }
+        submitting.current = true;
         setSaving(true);
         setError("");
         const preview = await fetch("/api/og", {
@@ -30,19 +32,20 @@ export function LinkForm() {
         }).then((response) => response.ok ? response.json() : null).catch(() => null);
 
         try {
-          add({
+          const folderId = data.get("folder");
+          await add({
             url: url.href,
             title: preview?.title || url.hostname,
             description: preview?.description,
             thumbnail: preview?.thumbnail,
-            folder: String(data.get("folder")),
-          });
+          }, folderId ? Number(folderId) : null);
           form.reset();
         } catch {
           setError(
-            "링크를 저장하지 못했습니다. 브라우저 저장 공간과 권한을 확인해 주세요.",
+            "링크를 저장하지 못했습니다. 다시 시도해 주세요.",
           );
         } finally {
+          submitting.current = false;
           setSaving(false);
         }
       }}
@@ -59,19 +62,15 @@ export function LinkForm() {
       </label>
       <label>
         폴더
-        <select
-          disabled={saving}
-          name="folder"
-          defaultValue={folder === "All" ? folders[0] : folder}
-        >
-          {!folders.length && <option value="All">전체 링크</option>}
-          {folders.map((name) => (
-            <option key={name}>{name}</option>
+        <select disabled={saving || !canAdd} name="folder">
+          <option value="">전체 링크</option>
+          {dbFolders.map(({ id, name }) => (
+            <option key={id} value={id}>{name}</option>
           ))}
         </select>
       </label>
       {error && <p role="alert">{error}</p>}
-      <button className="primary" type="submit" disabled={saving}>
+      <button className="primary" type="submit" disabled={saving || !canAdd}>
         {saving ? "저장 중…" : "확인"}
       </button>
     </form>

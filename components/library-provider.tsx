@@ -13,7 +13,6 @@ import { Sidebar } from "@/components/sidebar";
 import { useRouter, useParams } from "next/navigation";
 import {
   examples,
-  folderPath,
   folderIds,
   type Bookmark,
 } from "@/lib/bookmarks";
@@ -93,12 +92,24 @@ function saveFolders(ids: Record<string, string>) {
 
 type Folder = { id: number; name: string };
 
+const linkColumns = "id, url, title, description, tumbnail_url, folder_id";
+type LinkRow = {
+  id: number;
+  url: string;
+  title: string | null;
+  description: string | null;
+  tumbnail_url: string | null;
+  folder_id: number | null;
+};
+
 type Library = {
+  dbFolders: Folder[];
+  canAdd: boolean;
   foldersReady: boolean;
   folders: string[];
   links: Bookmark[];
   folder: string;
-  add: (link: Bookmark) => void;
+  add: (link: Omit<Bookmark, "folder">, folderId: number | null) => Promise<void>;
   edit: (link: Bookmark, changes: LinkEdits) => string | undefined;
   remove: (link: Bookmark) => string | undefined;
   oldest: boolean;
@@ -138,6 +149,30 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; };
   }, []);
 
+  const [linkRows, setLinkRows] = useState<LinkRow[]>([]);
+  const [linkStatus, setLinkStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let active = true;
+    async function loadLinks() {
+      try {
+        const { data, error } = await createClient()
+          .from("links")
+          .select(linkColumns)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+        if (!active) return;
+        if (error) throw error;
+        setLinkRows(data);
+        setLinkStatus("ready");
+      } catch {
+        if (active) setLinkStatus("error");
+      }
+    }
+    loadLinks();
+    return () => { active = false; };
+  }, []);
+
   const localIds = readFolders(saved ?? null);
   const remoteIds = Object.fromEntries(rows.map(({ id, name }) => [name, "custom-db-" + id]));
   const ids = { ...localIds, ...remoteIds };
@@ -153,7 +188,19 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const editData = useSyncExternalStore(subscribe, editsSnapshot, () => null);
   const edits = readEdits(editData);
   const bookmarks = readSaved(data);
-  const links = [
+  const links: Bookmark[] = [
+    ...linkRows.flatMap((row) => {
+      const url = URL.parse(row.url);
+      if (!url || !["https:", "http:"].includes(url.protocol)) return [];
+      return [{
+        id: row.id,
+        url: row.url,
+        title: row.title || url.hostname,
+        description: row.description ?? undefined,
+        thumbnail: row.tumbnail_url ?? undefined,
+        folder: namesById.get("custom-db-" + row.folder_id) ?? "All",
+      }];
+    }),
     ...bookmarks,
     ...examples.filter((link) => !hidden.includes(link.url)).map((link) => ({
       ...link,
@@ -293,22 +340,34 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function add(link: Bookmark) {
-    localStorage.setItem(
-      storageKey,
-      JSON.stringify([link, ...readSaved(snapshot())]),
-    );
-    window.dispatchEvent(new Event("storage"));
+  const add: Library["add"] = async (link, folderId) => {
+    const { data, error } = await createClient()
+      .from("links")
+      .insert({
+        url: link.url,
+        title: link.title,
+        description: link.description ?? null,
+        tumbnail_url: link.thumbnail ?? null,
+        folder_id: folderId,
+      })
+      .select(linkColumns)
+      .single();
+    if (error) throw error;
+    setLinkRows((current) => [data, ...current]);
     setOldest(false);
-    router.push(folderPath(link.folder, ids));
-  }
+    router.push(folderId === null ? "/" : "/folder/custom-db-" + folderId);
+  };
+  const canAdd = folderStatus === "ready" && linkStatus !== "loading";
   return (
-    <Context.Provider value={{ links, folders, foldersReady: saved !== undefined && folderStatus !== "loading", folder, add, edit, remove, oldest, setOldest }}>
+    <Context.Provider value={{ links, folders, dbFolders: rows, canAdd, foldersReady: saved !== undefined && folderStatus !== "loading", folder, add, edit, remove, oldest, setOldest }}>
       <Header addFolder={addFolder} ready={folderStatus === "ready"} />
       {folderStatus === "error" && <p role="alert">폴더를 불러오지 못했습니다. 새로고침해 주세요.</p>}
       <div className="workspace">
         <Sidebar updateFolder={updateFolder} folders={folders} ids={ids} links={links} current={folder} />
-        <main>{children}</main>
+        <main>
+          {linkStatus === "error" && <p role="alert">링크를 불러오지 못했습니다. 새로고침해 주세요.</p>}
+          {children}
+        </main>
       </div>
     </Context.Provider>
   );

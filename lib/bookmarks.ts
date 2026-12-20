@@ -10,6 +10,7 @@ export function folderPath(name: string, ids: Record<string, string>) {
   return name === "All" ? "/" : "/folder/" + ids[name];
 }
 export type Bookmark = {
+  id?: number;
   title: string;
   url: string;
   folder: string;

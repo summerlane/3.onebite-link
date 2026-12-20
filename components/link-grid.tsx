@@ -39,35 +39,39 @@ export function LinkGrid({ folder: initial = "All", custom }: { folder?: string;
       </section>
       <div className="cards">
         {visible.map((link, i) => (
-          <div className="link-card" key={link.url + i}>
+          <div className="link-card" key={link.id ?? link.url + i}>
             <LinkCard link={link} />
-            <button
-              className="edit-link"
-              aria-label={link.title + " 링크 수정"}
-              aria-haspopup="dialog"
-              onClick={() => {
-                setEditing(link);
-                setError("");
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden>
-                <path d="m15 5 4 4M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Z" />
-              </svg>
-            </button>
-            <button
-              className="delete-link"
-              aria-label={link.title + " 링크 삭제"}
-              aria-haspopup="dialog"
-              onClick={() => {
-                setTarget(link);
-                setError("");
-                dialog.current?.showModal();
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden>
-                <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-              </svg>
-            </button>
+            {link.id === undefined && (
+              <>
+                <button
+                  className="edit-link"
+                  aria-label={link.title + " 링크 수정"}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setEditing(link);
+                    setError("");
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="m15 5 4 4M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Z" />
+                  </svg>
+                </button>
+                <button
+                  className="delete-link"
+                  aria-label={link.title + " 링크 삭제"}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setTarget(link);
+                    setError("");
+                    dialog.current?.showModal();
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                  </svg>
+                </button>
+              </>
+            )}
           </div>
         ))}
       </div>
