@@ -1,3 +1,4 @@
+import { KakaoLogin } from "./kakao-login";
 import { CredentialsForm } from "./credentials-form";
 import Link from "next/link";
 import { LogoIcon } from "@/components/logo-icon";
@@ -40,6 +41,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <span className="sr-only">{title}</span>
         </h1>
         <CredentialsForm mode={mode}>{fields}</CredentialsForm>
+        {!signup && <KakaoLogin />}
         {!signup && (
           <Link className="auth-link text-center text-sm font-bold" href="/forgot-password">
             비밀번호 찾기
