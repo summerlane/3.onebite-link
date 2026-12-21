@@ -27,6 +27,18 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const { pathname } = request.nextUrl;
+  const requiresLogin =
+    pathname === "/" || /^\/new\/?$/.test(pathname) || /^\/folder\/[^/]+\/?$/.test(pathname);
+
+  if (requiresLogin && !data?.claims.sub) {
+    const redirect = NextResponse.redirect(new URL("/login", request.url));
+    for (const cookie of response.cookies.getAll()) {
+      redirect.cookies.set(cookie);
+    }
+    return redirect;
+  }
+
   return response;
 }
