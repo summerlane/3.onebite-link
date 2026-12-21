@@ -78,10 +78,18 @@ type Library = {
   oldest: boolean;
   setOldest: (value: boolean) => void;
 };
-const Context = createContext<Library | null>(null);
+const Context = createContext<Library | "loading" | "signed-out" | null>(null);
+
+export function LibraryContent({ children }: { children: React.ReactNode }) {
+  const library = useContext(Context);
+  if (library === "loading") return <p role="status">로그인 정보를 확인하고 있습니다.</p>;
+  if (library === "signed-out") return <a href="/login">로그인하기</a>;
+  return children;
+}
+
 export function useLibrary() {
   const library = useContext(Context);
-  if (!library) throw new Error("Missing LibraryProvider");
+  if (!library || typeof library === "string") throw new Error("Missing authenticated library");
   return library;
 }
 export function LibraryProvider({ children }: { children: React.ReactNode }) {
@@ -94,8 +102,13 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  if (userId === undefined) return <p role="status">로그인 정보를 확인하고 있습니다.</p>;
-  if (!userId) return <a href="/login">로그인하기</a>;
+  if (!userId) {
+    return (
+      <Context.Provider value={userId === undefined ? "loading" : "signed-out"}>
+        {children}
+      </Context.Provider>
+    );
+  }
 
   return <UserLibrary key={userId} userId={userId}>{children}</UserLibrary>;
 }
