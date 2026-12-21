@@ -1,6 +1,37 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { folderPath, type Bookmark } from "@/lib/bookmarks";
+import { createClient } from "@/utils/supabase/client";
+
+function LogoutButton() {
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function logout() {
+    setPending(true);
+    setFailed(false);
+    try {
+      const { error } = await createClient().auth.signOut({ scope: "local" });
+      if (error) throw error;
+      window.location.replace("/login");
+    } catch {
+      setFailed(true);
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="logout">
+      {failed && <p role="alert">로그아웃에 실패했습니다. 다시 시도해 주세요.</p>}
+      <button type="button" className="primary secondary" disabled={pending} onClick={logout}>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5" />
+        </svg>
+        {pending ? "로그아웃 중…" : "로그아웃"}
+      </button>
+    </div>
+  );
+}
 
 export function Sidebar({
   folders, ids, links,
@@ -152,6 +183,7 @@ export function Sidebar({
           </div>
         </div>
       </dialog>
+      <LogoutButton />
     </nav>
   );
 }

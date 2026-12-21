@@ -89,6 +89,47 @@ nav {
   padding: 36px 16px;
   background: white;
 }
+.logout {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.logout button {
+  width: 100%;
+  justify-content: center;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.logout button:disabled {
+  cursor: not-allowed;
+  background: #eee;
+  color: #737373;
+}
+.logout p {
+  max-width: 180px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #b42332;
+}
+@media (width > 780px) {
+  nav {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 56px;
+    height: calc(100dvh - 56px);
+    overflow-y: auto;
+  }
+  nav > * {
+    flex-shrink: 0;
+  }
+  .logout {
+    margin: auto 0 0;
+    padding-top: 28px;
+  }
+  .logout button {
+    padding: 12px 14px;
+  }
+}
 nav a {
   padding: 12px 14px;
   border-radius: 12px;
