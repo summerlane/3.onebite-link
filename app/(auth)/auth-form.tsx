@@ -40,6 +40,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <span className="sr-only">{title}</span>
         </h1>
         <CredentialsForm mode={mode}>{fields}</CredentialsForm>
+        {!signup && (
+          <Link className="auth-link text-center text-sm font-bold" href="/forgot-password">
+            비밀번호 찾기
+          </Link>
+        )}
         <div className="text-center text-sm text-neutral-600">
           {signup ? "이미 계정이 있으신가요?" : "아직 계정이 없으신가요?"}{" "}
           <Link className="auth-link font-bold" href={signup ? "/login" : "/signup"}>
