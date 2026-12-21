@@ -1,6 +1,13 @@
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { createClient } from "@/utils/supabase/server";
+
+export const metadata = pageMetadata(
+  "할 일",
+  "등록한 할 일 목록을 확인하세요.",
+  "/todos",
+);
 
 async function TodoList() {
   const supabase = createClient(await cookies());

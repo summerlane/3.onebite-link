@@ -1,10 +1,15 @@
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { PasswordForm } from "../password-form";
 
-export const metadata = { title: "비밀번호 재설정 | 한입 링크" };
+export const metadata = pageMetadata(
+  "비밀번호 재설정",
+  "한입 링크 계정에 사용할 새 비밀번호를 설정하세요.",
+  "/reset-password",
+);
 
 async function ResetForm() {
   const { auth } = createClient(await cookies());
