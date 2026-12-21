@@ -13,13 +13,11 @@ import { Sidebar } from "@/components/sidebar";
 import { useRouter, useParams } from "next/navigation";
 import type { Bookmark } from "@/lib/bookmarks";
 
-const storageKey = "onebite-links";
-
 function subscribe(refresh: () => void) {
   window.addEventListener("storage", refresh);
   return () => window.removeEventListener("storage", refresh);
 }
-function snapshot(key = storageKey) {
+function snapshot(key: string) {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -36,9 +34,6 @@ function readSaved(data: string | null): Bookmark[] {
 
 type LinkEdits = Pick<Bookmark, "title" | "description" | "folder">;
 
-const folderKey = "onebite-folders";
-const folderSnapshot = () => snapshot(folderKey);
-
 function readFolders(data: string | null): Record<string, string> {
   try {
     const saved = JSON.parse(data ?? "{}");
@@ -53,7 +48,7 @@ function readFolders(data: string | null): Record<string, string> {
   }
 }
 
-function saveFolders(ids: Record<string, string>) {
+function saveFolders(folderKey: string, ids: Record<string, string>) {
   localStorage.setItem(folderKey, JSON.stringify(ids));
   window.dispatchEvent(new Event("storage"));
 }
@@ -90,6 +85,25 @@ export function useLibrary() {
   return library;
 }
 export function LibraryProvider({ children }: { children: React.ReactNode }) {
+  const [userId, setUserId] = useState<string | null>();
+
+  useEffect(() => {
+    const { data: { subscription } } = createClient().auth.onAuthStateChange(
+      (_, session) => setUserId(session?.user.id ?? null),
+    );
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (userId === undefined) return <p role="status">로그인 정보를 확인하고 있습니다.</p>;
+  if (!userId) return <a href="/login">로그인하기</a>;
+
+  return <UserLibrary key={userId} userId={userId}>{children}</UserLibrary>;
+}
+
+function UserLibrary({ userId, children }: { userId: string; children: React.ReactNode }) {
+  const storageKey = `onebite-links:${userId}`;
+  const folderKey = `onebite-folders:${userId}`;
+  const folderSnapshot = () => snapshot(folderKey);
   const router = useRouter();
   const { id } = useParams();
   const saved = useSyncExternalStore<string | null | undefined>(subscribe, folderSnapshot, () => undefined);
@@ -103,6 +117,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const { data, error } = await createClient()
           .from("folders")
           .select("id, name")
+          .eq("user_id", userId)
           .order("created_at")
           .order("id");
         if (!active) return;
@@ -115,7 +130,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
     loadFolders();
     return () => { active = false; };
-  }, []);
+  }, [userId]);
 
   const [linkRows, setLinkRows] = useState<LinkRow[]>([]);
   const [linkStatus, setLinkStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -127,6 +142,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const { data, error } = await createClient()
           .from("links")
           .select(linkColumns)
+          .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .order("id", { ascending: false });
         if (!active) return;
@@ -139,7 +155,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
     loadLinks();
     return () => { active = false; };
-  }, []);
+  }, [userId]);
 
   const localIds = readFolders(saved ?? null);
   const remoteIds = Object.fromEntries(rows.map(({ id, name }) => [name, "custom-db-" + id]));
@@ -148,7 +164,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     .filter((name) => !Object.hasOwn(remoteIds, name))
     .concat(rows.map(({ name }) => name));
   const folder = folders.find((name) => ids[name] === id) ?? "All";
-  const data = useSyncExternalStore(subscribe, snapshot, () => null);
+  const data = useSyncExternalStore(subscribe, () => snapshot(storageKey), () => null);
 
   const namesById = new Map(folders.map((name) => [ids[name], name]));
   const bookmarks = readSaved(data);
@@ -239,7 +255,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         }),
       );
       try {
-        saveFolders(updatedIds);
+        saveFolders(folderKey, updatedIds);
       } catch (error) {
         if (original !== null) localStorage.setItem(storageKey, original);
         throw error;
@@ -277,7 +293,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     if (folder !== "All" && !folders.includes(folder)) return "폴더를 다시 선택해 주세요.";
     try {
       const index = bookmarks.indexOf(link);
-      if (index === -1 || folderSnapshot() !== saved || snapshot() !== data) {
+      if (index === -1 || folderSnapshot() !== saved || snapshot(storageKey) !== data) {
         return "목록이 변경되었습니다. 다시 선택해 주세요.";
       }
       const updated = [...bookmarks];
