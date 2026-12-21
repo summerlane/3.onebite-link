@@ -29,6 +29,9 @@ function LogoutButton() {
         </svg>
         {pending ? "로그아웃 중…" : "로그아웃"}
       </button>
+      <Link href="/privacy" className="privacy-link">
+        개인정보 처리방침
+      </Link>
     </div>
   );
 }

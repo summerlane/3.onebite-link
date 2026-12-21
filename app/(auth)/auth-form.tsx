@@ -41,6 +41,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <span className="sr-only">{title}</span>
         </h1>
         <CredentialsForm mode={mode}>{fields}</CredentialsForm>
+        {signup && (
+          <Link href="/privacy" target="_blank" rel="noopener" className="privacy-link">
+            개인정보 처리방침<span className="sr-only"> (새 탭에서 열기)</span>
+          </Link>
+        )}
         {!signup && <KakaoLogin />}
         {!signup && (
           <Link className="auth-link text-center text-sm font-bold" href="/forgot-password">
